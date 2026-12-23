@@ -1,0 +1,6 @@
+interface:
+  display_name: "tflow"
+  short_description: "Review a visual plan, then build and verify slices with gstack"
+  default_prompt: "Use $tflow to show me the plan before implementation, then build and verify the change."
+policy:
+  allow_implicit_invocation: false

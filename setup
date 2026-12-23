@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+set -euo pipefail
+unset CDPATH
+shopt -u nocasematch
+
+usage() {
+  echo "Usage: ./setup install|doctor|uninstall claude|codex (example: ./setup install codex)" >&2
+  exit 2
+}
+
+[[ $# == 2 ]] || usage
+action=$1
+host=$2
+case "$action" in install|doctor|uninstall) ;; *) usage ;; esac
+case "$host" in
+  claude) skills="$HOME/.claude/skills"; dest="$skills/tflow"; other=codex ;;
+  codex) skills="${CODEX_HOME:-$HOME/.codex}/skills"; dest="$HOME/.agents/skills/tflow"; other=claude ;;
+  *) usage ;;
+esac
+
+fail() {
+  printf 'tflow (%s %s, setup:%s): %s\n' "$action" "$host" "${BASH_LINENO[0]}" "$*" >&2
+  exit 1
+}
+
+[[ $HOME == /* && $HOME != / && $skills == /* ]] || fail "Use absolute home directories."
+script=${BASH_SOURCE[0]}
+[[ $script == */* ]] || script="./$script"
+root=$(cd -P -- "${script%/*}" && printf '%s.' "$PWD")
+root=${root%.}
+[[ $root != *$'\n'* ]] || fail "Move this checkout to a path without newlines."
+src="$root/$host/tflow"
+parent=${dest%/*}
+runtime="$skills/gstack"
+required=1.113.1.0
+extras=browse,build-check,design-review,design-shotgun
+
+owned() {
+  local path=${1:-$dest}
+  [[ -L $path && $(readlink -n "$path" && printf .) == "$src." ]]
+}
+
+conflict() {
+  fail "Kept $1 (not our link to $src). Inspect it and move it aside yourself before retrying."
+}
+
+if [[ $action == uninstall ]]; then
+  if owned; then
+    hold=$(mktemp -d "$parent/.tflow-uninstall.XXXXXXXX") || fail "Check permissions on $parent before retrying."
+    if ! mv "$dest" "$hold/"; then
+      rmdir "$hold"
+      fail "Link status unknown. Inspect $dest before retrying."
+    fi
+    if ! owned "$hold/tflow"; then
+      mv -n "$hold/tflow" "$parent/" && rmdir "$hold" ||
+        fail "Concurrent change. Inspect $dest and recover the preserved entry in $hold."
+      conflict "$dest"
+    fi
+    unlink "$hold/tflow" && rmdir "$hold" || fail "Link moved. Inspect $hold before retrying."
+    echo "Removed $dest"
+  elif [[ -e $dest || -L $dest ]]; then
+    conflict "$dest"
+  else
+    echo "Already absent: $dest"
+  fi
+  exit 0
+fi
+
+if [[ -e $dest || -L $dest ]]; then
+  owned || conflict "$dest"
+fi
+case "$host" in
+  claude) alternate="$HOME/.claude/commands/tflow.md" ;;
+  codex) alternate="$skills/tflow" ;;
+esac
+if [[ -e $alternate || -L $alternate ]]; then
+  [[ $alternate -ef $dest ]] || conflict "$alternate"
+fi
+
+supported() {
+  [[ $1 =~ ^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$ ]] || return 1
+  local -a actual minimum
+  local i
+  IFS=. read -ra actual <<< "$1"
+  IFS=. read -ra minimum <<< "$required"
+  for i in 0 1 2 3; do
+    (( 10#${actual[i]} < 10#${minimum[i]} )) && return 1
+    (( 10#${actual[i]} > 10#${minimum[i]} )) && return 0
+  done
+  return 0
+}
+
+preflight() {
+  local version name file dir
+  local missing=()
+  for name in git bun; do
+    command -v "$name" >/dev/null || fail "Install $name for gstack and retry ./setup doctor $host."
+  done
+  if [[ ! -r $runtime/VERSION ]]; then
+    fail "No link changed. No gstack VERSION at $runtime. Install gstack for $host: https://github.com/garrytan/gstack/blob/main/docs/install.md then run ./setup --host $host --add-include $extras from its checkout."
+  fi
+  version=$(<"$runtime/VERSION")
+  supported "$version" || fail "No link changed. Unsupported gstack VERSION at $runtime. Upgrade to $required or newer and retry ./setup doctor $host."
+  printf 'gstack %s (%s): %s\n' "$version" "$host" "$runtime"
+  [[ -d $runtime/lib ]] || missing+=("$runtime/lib")
+  for name in paths slug checks skill-start design-build; do
+    file="$runtime/bin/gstack-$name"
+    [[ -f $file && -x $file ]] || missing+=("$file")
+  done
+  for name in autoplan office-hours qa review ship browse build-check design-review design-shotgun; do
+    dir="$skills/gstack-$name"
+    if [[ $host == claude && $name != ship && -f $skills/$name/.gstack-owned ]]; then
+      dir="$skills/$name"
+    fi
+    file="$dir/SKILL.md"
+    if [[ -f $file && -s $file && -r $file ]] && grep -qF 'gstack-skill-start' "$file"; then
+      printf '%s: %s\n' "$name" "$file"
+    else
+      missing+=("$file")
+    fi
+  done
+  if (( ${#missing[@]} )); then
+    printf 'Missing or invalid gstack file: %s\n' "${missing[@]}" >&2
+    fail "No link changed. From your gstack $version checkout run ./setup --host $host --add-include $extras then retry ./setup doctor $host here."
+  fi
+  for file in "$src/SKILL.md" "$root"/stages/{run,workflow,models,scope,final-gates,design-context,00-research,01-outline,02-slice}.md; do
+    [[ -f $file && -s $file && -r $file ]] || fail "Incomplete checkout: restore $file and retry."
+  done
+  if [[ $host == codex && ! -s $src/agents/openai.yaml ]]; then
+    fail "Incomplete checkout: restore $src/agents/openai.yaml and retry."
+  fi
+  echo "Stages: $root/stages"
+  for dir in "$skills/impeccable" "$HOME/.agents/skills/impeccable"; do
+    if [[ -s $dir/SKILL.md && -r $dir/SKILL.md ]]; then
+      echo "Impeccable: $dir/SKILL.md"
+      return
+    fi
+  done
+  echo "Impeccable: optional, absent; use the existing design system and gstack."
+}
+
+preflight
+if ! command -v "$other" >/dev/null; then
+  echo "Optional $other CLI absent: no second-lab review through it."
+fi
+if owned; then
+  echo "Installed: $dest -> $src"
+elif [[ $action == doctor ]]; then
+  echo "Dependencies ready. Not linked yet: ./setup install $host"
+else
+  mkdir -p "$parent" && ln -s "$src" "$parent/" && owned ||
+    fail "Link status unknown: $dest to $src. Check permissions, then run ./setup doctor $host before retrying."
+  echo "Installed: $dest -> $src"
+fi
