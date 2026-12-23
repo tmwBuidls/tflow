@@ -1,7 +1,7 @@
 ---
 name: tflow
-description: Plan, implement and verify a change with gstack. Only run when explicitly invoked.
-argument-hint: "[--auto|--strict] [--oneshot] <request, issue, spec or phase>"
+description: Plan, build and verify a change with gstack and pstack. Only run when explicitly invoked.
+argument-hint: "[--auto|--strict] <request, issue or spec>"
 disable-model-invocation: true
 ---
 
@@ -9,17 +9,14 @@ disable-model-invocation: true
 
 Request: $ARGUMENTS
 
-Run this preflight in a subshell. On failure, stop and relay the fix.
+Run this in a subshell. If it fails, stop and pass on the fix.
 
 ```bash
 (unset CDPATH; cd -P "$HOME/.claude/skills/tflow" && ../../setup doctor claude)
 ```
 
-Read `run.md` from the absolute **Stages** directory printed above and follow it.
-Use those exact gstack skill files, including for `/review` and `/gstack-ship`.
-For gstack commands in every shell set `GSTACK_ACTIVE_HOST=claude` and
-`GSTACK_ROOT="$HOME/.claude/skills/gstack"` (export both).
-Dispatch general-purpose agents when available. Use isolated worktrees only if
-they reproduce the verified starting state. Let gstack route outside review
-to Codex; for a required risk audit use its `gstack-outside-voice` runner
-with a screened prompt, `--runner codex-cli --gate review` and a private output.
+Read `run.md` in the **Stages** folder it printed and follow it, using the exact files it listed.
+In every shell that runs a gstack command, export `GSTACK_ACTIVE_HOST=claude` and
+`GSTACK_ROOT="$HOME/.claude/skills/gstack"`. Start general-purpose agents as workers.
+gstack reaches the other lab through Codex. For a risk audit, use its `gstack-outside-voice`
+with `--runner codex-cli --gate review` and keep the output in the run's folder.

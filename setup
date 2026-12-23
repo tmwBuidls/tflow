@@ -33,7 +33,8 @@ src="$root/$host/tflow"
 parent=${dest%/*}
 runtime="$skills/gstack"
 required=1.113.1.0
-extras=browse,build-check,design-review,design-shotgun
+extras=browse,build-check,design-review,plan-eng-review,qa-only
+pstack=${TFLOW_PSTACK:-$HOME/.local/share/tflow/pstack}
 
 owned() {
   local path=${1:-$dest}
@@ -66,6 +67,7 @@ if [[ $action == uninstall ]]; then
   exit 0
 fi
 
+[[ $pstack == /* ]] || fail "No link changed. Set TFLOW_PSTACK to an absolute path, not $pstack."
 if [[ -e $dest || -L $dest ]]; then
   owned || conflict "$dest"
 fi
@@ -91,7 +93,7 @@ supported() {
 }
 
 preflight() {
-  local version name file dir
+  local version name file dir pstack_fix
   local missing=()
   for name in git bun; do
     command -v "$name" >/dev/null || fail "Install $name for gstack and retry ./setup doctor $host."
@@ -107,28 +109,48 @@ preflight() {
     file="$runtime/bin/gstack-$name"
     [[ -f $file && -x $file ]] || missing+=("$file")
   done
-  for name in autoplan office-hours qa review ship browse build-check design-review design-shotgun; do
-    dir="$skills/gstack-$name"
-    if [[ $host == claude && $name != ship && -f $skills/$name/.gstack-owned ]]; then
-      dir="$skills/$name"
-    fi
-    file="$dir/SKILL.md"
-    if [[ -f $file && -s $file && -r $file ]] && grep -qF 'gstack-skill-start' "$file"; then
+  for name in autoplan plan-eng-review build-check browse review qa-only design-review ship; do
+    file=
+    for dir in "$skills/$name" "$skills/gstack-$name" "$runtime/$name"; do
+      [[ $dir != "$skills/$name" || ( $host == claude && $name != ship && -f $dir/.gstack-owned ) ]] || continue
+      [[ $dir != "$runtime/$name" || $host == claude ]] || continue
+      if [[ -f $dir/SKILL.md && -s $dir/SKILL.md && -r $dir/SKILL.md ]] && grep -qF 'gstack-skill-' "$dir/SKILL.md"; then
+        file="$dir/SKILL.md"
+        break
+      fi
+    done
+    if [[ $file ]]; then
       printf '%s: %s\n' "$name" "$file"
     else
-      missing+=("$file")
+      missing+=("gstack $name")
     fi
   done
   if (( ${#missing[@]} )); then
-    printf 'Missing or invalid gstack file: %s\n' "${missing[@]}" >&2
+    printf 'Missing or invalid: %s\n' "${missing[@]}" >&2
     fail "No link changed. From your gstack $version checkout run ./setup --host $host --add-include $extras then retry ./setup doctor $host here."
   fi
-  for file in "$src/SKILL.md" "$root"/stages/{run,workflow,models,scope,final-gates,design-context,00-research,01-outline,02-slice}.md; do
+  for file in "$src/SKILL.md" "$root"/stages/{run,rules,plan,build,checks,design}.md; do
     [[ -f $file && -s $file && -r $file ]] || fail "Incomplete checkout: restore $file and retry."
   done
   if [[ $host == codex && ! -s $src/agents/openai.yaml ]]; then
     fail "Incomplete checkout: restore $src/agents/openai.yaml and retry."
   fi
+  case "$host" in
+    claude) echo "Other gstack commands: $runtime/<name>/SKILL.md" ;;
+    codex) echo "Other gstack commands, if installed: $skills/gstack-<name>/SKILL.md" ;;
+  esac
+  pstack_fix="No link changed. Run git clone https://github.com/backnotprop/pstack \"$pstack\" or set TFLOW_PSTACK to your copy, then retry ./setup doctor $host."
+  [[ -d $pstack/skills ]] || fail "$pstack_fix"
+  for name in no-comments create-verification-skill correct unslop poteto-mode \
+    principle-{laziness-protocol,subtract-before-you-add,model-the-domain,boundary-discipline,test-behavior-not-implementation,prove-it-works}; do
+    [[ -s $pstack/skills/$name/SKILL.md ]] || missing+=("$pstack/skills/$name/SKILL.md")
+  done
+  [[ -s $pstack/skills/poteto-mode/playbooks/feature.md ]] || missing+=("$pstack/skills/poteto-mode/playbooks/feature.md")
+  if (( ${#missing[@]} )); then
+    printf 'Missing or invalid: %s\n' "${missing[@]}" >&2
+    fail "No link changed. Update pstack with git -C \"$pstack\" pull or set TFLOW_PSTACK to a complete copy, then retry ./setup doctor $host."
+  fi
+  echo "pstack: $pstack"
   echo "Stages: $root/stages"
   for dir in "$skills/impeccable" "$HOME/.agents/skills/impeccable"; do
     if [[ -s $dir/SKILL.md && -r $dir/SKILL.md ]]; then
@@ -136,7 +158,7 @@ preflight() {
       return
     fi
   done
-  echo "Impeccable: optional, absent; use the existing design system and gstack."
+  echo "Impeccable: optional, absent; use the project's design and gstack /design-review."
 }
 
 preflight

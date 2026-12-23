@@ -1,103 +1,148 @@
 # tflow
 
-One command to take a change from a visual plan to working software. **tflow
-orders the work; [gstack](https://github.com/garrytan/gstack) runs the checks.**
-Use Claude Code or Codex CLI. You don't need both.
+One command that takes a change from a one-page plan to checked, working software.
+Works in Claude Code and Codex CLI. You only need one of them.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/flow-dark.svg">
+  <img src="docs/flow-light.svg" alt="The tflow workflow. Nine steps: understand, plan, build one slice, prove it in the real app, cut the slop, check, fix once, ship and learn. You approve the plan and see the result before anything ships.">
+</picture>
+
+## Built on hardened skills
+
+tflow doesn't replace good tools. It puts them in order and picks between them.
+
+- **[gstack](https://github.com/garrytan/gstack)** plans, tests, reviews and ships.
+- **[pstack](https://github.com/cursor/plugins/tree/main/pstack)** guides the building, the proof and the clean-up.
+- **[Impeccable](https://impeccable.style)** shapes, critiques and polishes the design. It's optional.
+
+We write our own skill only when something is missing, and it has to beat what already exists.
 
 ## Install
 
-Start with macOS or Linux, Bash, Git, Bun and a signed-in coding agent. Use a
-global [gstack installation](https://github.com/garrytan/gstack/blob/main/docs/install.md)
-for that same host (minimum tested version **1.113.1.0**). From its checkout,
-run the line for your agent. `--add-include` keeps your existing packs.
+### Ask your agent
 
-```bash
-./setup --host claude --add-include browse,build-check,design-review,design-shotgun
-./setup --host codex --add-include browse,build-check,design-review,design-shotgun
-```
-
-Unpack the tflow archive (`tar -xzf tflow-0.1.0.tar.gz`) or clone this repo.
-Open the **tflow** folder (`cd tflow`) and run one line:
-
-```bash
-./setup install claude
-./setup install codex
-```
-
-Restart your agent in a trusted project. Try one of these prompts:
+Paste this into Claude Code or Codex:
 
 ```text
-/tflow Fix the stock display so zero is shown as 0, not unknown. Add a regression test.
-$tflow Fix the stock display so zero is shown as 0, not unknown. Add a regression test.
+Install tflow for this agent by following the "Do it yourself" steps in
+https://github.com/tmwBuidls/tflow#do-it-yourself. Show me each command first.
 ```
 
-Expect a visual plan first. After approval the agent builds one useful outcome
-at a time, runs the project's checks, demonstrates it, then does QA and final
-review. UI changes require rendered approval. Publishing requires separate
-authorization; tflow never merges or deploys.
+### Do it yourself
 
-| Option | What changes |
-|---|---|
-| `--oneshot` | Short plan for a bounded change. Same tests and review. |
-| `--auto` | Skip the routine plan wait, not risk, UI or ship decisions. |
-| `--strict` | Also wait after each verified slice. Last mode wins. |
-| `--design` / `--no-design` | Use a separate design note or keep decisions in the outline. |
+You need macOS or Linux, [Git](https://git-scm.com), [Bun](https://bun.sh) and a signed-in
+Claude Code or Codex CLI.
 
-Use a phase name alone (`research`, `design`, `outline`, `implement`) to resume
-matching work. Plans and evidence live under gstack's state root in
-`projects/<slug>/`, subject to your existing gstack sync settings. Allow the
-project's artifact directory if your sandbox needs it; don't disable the sandbox.
+**1. Install gstack** `1.113.1.0` or newer. Skip the clone if you already have it.
+
+Claude Code:
+
+```bash
+git clone --single-branch --depth 1 https://github.com/garrytan/gstack.git ~/.claude/skills/gstack
+~/.claude/skills/gstack/setup
+```
+
+Codex:
+
+```bash
+git clone --single-branch --depth 1 https://github.com/garrytan/gstack.git ~/gstack
+~/gstack/setup --host codex --add-include browse,build-check,design-review,plan-eng-review,qa-only
+```
+
+**2. Get pstack.** tflow reads it from this folder. It adds no commands to your agent.
+
+```bash
+git clone https://github.com/backnotprop/pstack ~/.local/share/tflow/pstack
+```
+
+**3. Install tflow.** Keep this folder, because your agent links to it.
+
+```bash
+git clone https://github.com/tmwBuidls/tflow ~/tflow
+~/tflow/setup install claude    # or: ~/tflow/setup install codex
+```
+
+**4. Add Impeccable** if you build screens (optional):
+
+```bash
+npx impeccable install
+```
+
+**5. Restart your agent.** If a step fails, tflow tells you which command to run.
+
+## Use it
+
+In a project you trust, type `/tflow` in Claude Code or `$tflow` in Codex, then what you want:
+
+```text
+/tflow Let people share a note by link, and turn the link off again.
+```
+
+The job's size decides how much process you get. If the agent isn't sure, it goes one size up.
+
+| | Small | Normal | Big or risky |
+|---|---|---|---|
+| For example | Copy, a setting, a contained fix | Most features | Sign-in, permissions, money, data changes |
+| Plan review | None | `/plan-eng-review` | `/autoplan` and a risk audit by another lab |
+| Waits for your approval | No, shows the plan and carries on | Yes | Yes |
+| Final checks | `/review` by a fresh agent | `/qa-only` and `/review --army` | The same, plus security checks |
+
+- **Name a size** in your request, such as "treat this as small", to change it. Risky work always
+  keeps its approval and security checks.
+- **`--auto`** skips the plan wait. Risky work, open decisions and shipping still stop.
+- **`--strict`** also stops after each slice to show it.
+- **Nothing is pushed, merged or deployed** without your yes.
+
+Plans, evidence and the saved app check live in gstack's state folder under
+`~/.gstack/projects/<project>/`, not in your repo. Your gstack sync settings apply to them.
 
 ## Check, update or remove
 
-Use `claude` instead of `codex` below for Claude Code.
+Use `codex` in place of `claude` for Codex.
+
+**Check** that everything is in place. This changes nothing:
 
 ```bash
-./setup doctor codex
-./setup uninstall codex
+~/tflow/setup doctor claude
 ```
 
-`doctor` is read-only. It checks dependencies and reports whether the link
-exists; it doesn't verify login or run a model. Exit 0 means success, 1 a
-failed check or filesystem operation, 2 incorrect usage. For missing skills,
-run the suggested command **in gstack**, then repeat the check **in tflow**.
-If a path conflicts, inspect it first. Move it only if you own it. No `sudo`.
+**Update**, then restart your agent. tflow never updates itself:
 
-| Host | Required gstack runtime | Only link tflow adds |
-|---|---|---|
-| Claude Code | `~/.claude/skills/gstack` | `~/.claude/skills/tflow` |
-| Codex | `${CODEX_HOME:-~/.codex}/skills/gstack` | `~/.agents/skills/tflow` |
+```bash
+git -C ~/tflow pull
+git -C ~/.local/share/tflow/pstack pull
+~/tflow/setup doctor claude
+```
 
-Keep the checkout in place. Updates are manual: review the changes, switch
-to the desired release in your checkout, rerun `doctor` and restart the agent.
-No automatic pull. Uninstall before moving or deleting the checkout. Uninstall
-only removes this checkout's matching link, even if gstack is gone. Settings,
-gstack itself, model preferences and past evidence are left alone.
+**Remove** tflow before you move or delete its folder. gstack, pstack, your settings and past plans
+are left alone:
 
-## Optional tools
+```bash
+~/tflow/setup uninstall claude
+```
 
-- **Second opinion:** sign in to both CLIs and enable gstack's outside reviews
-  for cross-lab coverage. Missing coverage is reported. Risky auto runs stop
-  without another lab. No paid fallback is requested.
-- **Models:** use your session defaults, override them in the request or write
-  preferences such as “Use the session model at high effort for QA” in
-  `~/.config/tflow/models.md`. Setup doesn't create or edit this file.
-- **UI:** [Impeccable](https://impeccable.style/docs/) is optional. Without it,
-  use the existing design system, gstack and rendered checks. Its detector
-  engine and the skill are separate. Browser QA needs gstack's browser setup.
+## Good to know
 
-## How it works
+- **Second opinion:** sign in to both Claude Code and Codex, and turn on gstack's outside reviews.
+  If no other lab can check risky work, tflow stops and asks you. It never asks for a paid fallback.
+- **Models:** tflow uses your session's model. Name others in the request, or write preferences such
+  as "Use high effort for reviews" in `~/.config/tflow/models.md`.
+- **No Impeccable?** tflow uses gstack's `/design-review` for the design check.
+- **Your own pstack copy:** set `TFLOW_PSTACK` to its full path.
+- **Limits:** these are instructions for your agent, not a sandbox. Review commands and permissions
+  as usual.
 
-Two small host entry points share [one flow](stages/run.md), [slice rules](stages/01-outline.md)
-and [final gates](stages/final-gates.md). These are instructions for your agent,
-not an enforcement sandbox. Review commands and permissions as usual.
-Run `bash tests/setup.sh` for the isolated installer tests.
+The whole flow is short enough to read: [the steps](stages/run.md), [rules](stages/rules.md),
+[planning](stages/plan.md), [building](stages/build.md), [checks](stages/checks.md) and
+[design](stages/design.md). Run `bash tests/setup.sh` for the installer tests.
 
 ## Credits
 
-Built around [gstack](https://github.com/garrytan/gstack). The prompts draw on
-[Show Me](https://www.humanlayer.com/blog/show-me-skill) for visual planning,
-[i-have-adhd](https://github.com/ayghri/i-have-adhd) for concise communication,
-and [pstack](https://github.com/cursor/plugins/tree/main/pstack/skills/no-comments)
-for independent comment checks. None of those three needs installing.
-Third-party tools retain their own licenses. [MIT](LICENSE).
+tflow stands on [gstack](https://github.com/garrytan/gstack) by Garry Tan,
+[pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan
+([@poteto](https://x.com/poteto)) with the [backnotprop mirror](https://github.com/backnotprop/pstack)
+that also supports Codex, and [Impeccable](https://github.com/pbakaus/impeccable) by Paul Bakaus. The
+prompts also draw on [Show Me](https://www.humanlayer.com/blog/show-me-skill) for visual plans and
+[i-have-adhd](https://github.com/ayghri/i-have-adhd) for short replies. Each keeps its own licence.
+tflow is [MIT](LICENSE).
