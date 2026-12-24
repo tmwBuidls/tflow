@@ -31,9 +31,6 @@ root=${root%.}
 [[ $root != *$'\n'* ]] || fail "Move this checkout to a path without newlines."
 src="$root/$host/tflow"
 parent=${dest%/*}
-runtime="$skills/gstack"
-required=1.113.1.0
-extras=browse,design-review,plan-eng-review,qa-only
 pstack=${TFLOW_PSTACK:-$HOME/.local/share/tflow/pstack}
 
 owned() {
@@ -79,68 +76,18 @@ if [[ -e $alternate || -L $alternate ]]; then
   [[ $alternate -ef $dest ]] || conflict "$alternate"
 fi
 
-supported() {
-  [[ $1 =~ ^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$ ]] || return 1
-  local -a actual minimum
-  local i
-  IFS=. read -ra actual <<< "$1"
-  IFS=. read -ra minimum <<< "$required"
-  for i in 0 1 2 3; do
-    (( 10#${actual[i]} < 10#${minimum[i]} )) && return 1
-    (( 10#${actual[i]} > 10#${minimum[i]} )) && return 0
-  done
-  return 0
-}
-
 preflight() {
-  local version name file dir pstack_fix
+  local name file dir
   local missing=()
-  for name in git bun; do
-    command -v "$name" >/dev/null || fail "Install $name for gstack and retry ./setup doctor $host."
-  done
-  if [[ ! -r $runtime/VERSION ]]; then
-    fail "No link changed. No gstack VERSION at $runtime. Install gstack for $host: https://github.com/garrytan/gstack/blob/main/docs/install.md then run ./setup --host $host --add-include $extras from its checkout."
-  fi
-  version=$(<"$runtime/VERSION")
-  supported "$version" || fail "No link changed. Unsupported gstack VERSION at $runtime. Upgrade to $required or newer and retry ./setup doctor $host."
-  printf 'gstack %s (%s): %s\n' "$version" "$host" "$runtime"
-  [[ -d $runtime/lib ]] || missing+=("$runtime/lib")
-  for name in paths slug checks skill-start design-build; do
-    file="$runtime/bin/gstack-$name"
-    [[ -f $file && -x $file ]] || missing+=("$file")
-  done
-  for name in autoplan plan-eng-review browse review qa-only design-review ship; do
-    file=
-    for dir in "$skills/$name" "$skills/gstack-$name" "$runtime/$name"; do
-      [[ $dir != "$skills/$name" || ( $host == claude && $name != ship && -f $dir/.gstack-owned ) ]] || continue
-      [[ $dir != "$runtime/$name" || $host == claude ]] || continue
-      if [[ -f $dir/SKILL.md && -s $dir/SKILL.md && -r $dir/SKILL.md ]] && grep -qF 'gstack-skill-' "$dir/SKILL.md"; then
-        file="$dir/SKILL.md"
-        break
-      fi
-    done
-    if [[ $file ]]; then
-      printf '%s: %s\n' "$name" "$file"
-    else
-      missing+=("gstack $name")
-    fi
-  done
-  if (( ${#missing[@]} )); then
-    printf 'Missing or invalid: %s\n' "${missing[@]}" >&2
-    fail "No link changed. From your gstack $version checkout run ./setup --host $host --add-include $extras then retry ./setup doctor $host here."
-  fi
+  command -v git >/dev/null || fail "Install git and retry ./setup doctor $host."
   for file in "$src/SKILL.md" "$root"/stages/{run,risky,design,picks,ship}.md; do
     [[ -f $file && -s $file && -r $file ]] || fail "Incomplete checkout: restore $file and retry."
   done
   if [[ $host == codex && ! -s $src/agents/openai.yaml ]]; then
     fail "Incomplete checkout: restore $src/agents/openai.yaml and retry."
   fi
-  case "$host" in
-    claude) echo "Other gstack commands: $runtime/<name>/SKILL.md" ;;
-    codex) echo "Other gstack commands, if installed: $skills/gstack-<name>/SKILL.md" ;;
-  esac
-  pstack_fix="No link changed. Run git clone https://github.com/backnotprop/pstack \"$pstack\" or set TFLOW_PSTACK to your copy, then retry ./setup doctor $host."
-  [[ -d $pstack/skills ]] || fail "$pstack_fix"
+  [[ -d $pstack/skills ]] ||
+    fail "No link changed. Run git clone https://github.com/backnotprop/pstack \"$pstack\" or set TFLOW_PSTACK to your copy, then retry ./setup doctor $host."
   for name in create-verification-skill correct poteto-mode \
     principle-{laziness-protocol,subtract-before-you-add,model-the-domain,boundary-discipline,test-behavior-not-implementation,prove-it-works}; do
     [[ -s $pstack/skills/$name/SKILL.md ]] || missing+=("$pstack/skills/$name/SKILL.md")
@@ -157,12 +104,12 @@ preflight() {
       return
     fi
   done
-  echo "Impeccable: optional, absent; use the project's design and gstack /design-review."
+  echo "Impeccable: optional, absent; use the project's design."
 }
 
 preflight
 if ! command -v "$other" >/dev/null; then
-  echo "Optional $other CLI absent: no second-lab review through it."
+  echo "Optional $other CLI absent: no review by another lab."
 fi
 if owned; then
   echo "Installed: $dest -> $src"

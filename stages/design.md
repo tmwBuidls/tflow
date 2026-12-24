@@ -18,9 +18,8 @@ let a worker answer it.
 
 **Checking.** For a new or reworked screen, run Impeccable `critique` with its two separate
 assessments, using the fixed list of findings and skipping its closing question. Fix what's real
-with `polish`. Without Impeccable, use only the audit in `/design-review`, phases 1 to 6, and skip
-its clean-tree question. For a smaller UI change, give the reviewer the before and after
-screenshots instead.
+with `polish`. Without Impeccable, or for a smaller UI change, give the reviewer the before and
+after screenshots, and ask what looks wrong beside the rest of the app.
 
 **At the end.** Show final screenshots beside the baseline. Reading the code isn't seeing the
 screen. If you couldn't render it, say so.

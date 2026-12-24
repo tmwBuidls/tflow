@@ -11,10 +11,6 @@ mkdir "$tmp/checkout with spaces" "$tmp/project"
 cp -R "$root"/{setup,claude,codex,stages} "$tmp/checkout with spaces/"
 setup="$tmp/checkout with spaces/setup"
 cd "$tmp/project"
-export GSTACK_ROOT="$PWD/.claude/skills/gstack"
-mkdir -p "$GSTACK_ROOT/bin"
-printf '#!/bin/sh\ntouch "%s/executed"\n' "$tmp" >"$GSTACK_ROOT/bin/gstack-paths"
-chmod +x "$GSTACK_ROOT/bin/gstack-paths"
 
 expect() {
   local wanted=$1 status=0
@@ -26,12 +22,6 @@ expect() {
     exit 1
   fi
   if (( status )); then [[ -s $tmp/err ]] || bad; fi
-}
-
-skill_dir() {
-  dir="$skills/gstack-$name"
-  if [[ $host == claude && $name != ship ]]; then dir="$skills/$name"; fi
-  if [[ $host == claude && $name == qa-only ]]; then dir="$runtime/$name"; fi
 }
 
 refused() {
@@ -56,11 +46,11 @@ for host in claude codex; do
     dest="$HOME/.agents/skills/tflow"
     alt="$skills/tflow"
   fi
-  runtime="$skills/gstack"
+  pstack="$HOME/.local/share/tflow/pstack"
   expect 1 install "$host"
-  grep -q 'No gstack' "$tmp/err"
+  grep -Fq "git clone https://github.com/backnotprop/pstack \"$pstack\"" "$tmp/err"
   [[ ! -e $HOME ]] || bad
-  mkdir -p "$runtime/bin" "$runtime/lib" "$(dirname "$alt")"
+  mkdir -p "$skills" "$(dirname "$alt")"
   if [[ $host == claude ]]; then
     settings="$HOME/.claude/settings.json"
     alias_path="$HOME/.claude/commands/existing.md"
@@ -71,29 +61,6 @@ for host in claude codex; do
   echo untouched >"$settings"
   ln -s "$tmp/project" "$alias_path"
   echo keep >"$skills/settings"
-  for tool in paths slug checks skill-start design-build; do
-    cp "$GSTACK_ROOT/bin/gstack-paths" "$runtime/bin/gstack-$tool"
-  done
-  for version in 1.99.9.0 1.113.0.99 invalid 1.113.1; do
-    echo "$version" >"$runtime/VERSION"
-    expect 1 install "$host"
-    grep -q 'Upgrade' "$tmp/err"
-  done
-  echo 1.113.1.0 >"$runtime/VERSION"
-  for name in autoplan plan-eng-review review qa-only design-review browse ship; do
-    if [[ $name == browse ]]; then
-      expect 1 install "$host"
-      grep -q -- '--add-include browse,design-review,plan-eng-review,qa-only' "$tmp/err"
-      [[ ! -L $dest ]] || bad
-    fi
-    skill_dir
-    mkdir -p "$dir"
-    touch "$dir/.gstack-owned"
-    echo "gstack-skill-start --skill $name" >"$dir/SKILL.md"
-  done
-  pstack="$HOME/.local/share/tflow/pstack"
-  expect 1 install "$host"
-  grep -Fq "git clone https://github.com/backnotprop/pstack \"$pstack\"" "$tmp/err"
   for skill in create-verification-skill correct poteto-mode \
     principle-{laziness-protocol,subtract-before-you-add,model-the-domain,boundary-discipline,test-behavior-not-implementation,prove-it-works}; do
     mkdir -p "$pstack/skills/$skill"
@@ -101,67 +68,30 @@ for host in claude codex; do
   done
   expect 0 doctor "$host"
   checkout=$(dirname "$setup")
-  for file in "$pstack"/skills/*/SKILL.md \
-    "$runtime"/bin/gstack-{paths,slug,checks,skill-start,design-build} \
-    "$runtime/lib" "$checkout"/stages/{run,risky,design,picks,ship}.md; do
+  for file in "$pstack"/skills/*/SKILL.md "$checkout/$host/tflow/SKILL.md" \
+    "$checkout"/stages/{run,risky,design,picks,ship}.md; do
     mv "$file" "$tmp/removed"
     expect 1 install "$host"
     grep -Fq "${file#"$checkout"/}" "$tmp/err" || bad
     [[ ! -L $dest ]] || bad
     mv "$tmp/removed" "$file"
   done
-  for name in autoplan plan-eng-review review qa-only design-review browse ship; do
-    skill_dir
-    mv "$dir/SKILL.md" "$tmp/removed"
-    refused "gstack $name"
-    echo "someone else's skill" >"$dir/SKILL.md"
-    refused "gstack $name"
-    mv "$tmp/removed" "$dir/SKILL.md"
-  done
-  if [[ $host == claude ]]; then
-    unlink "$skills/review/.gstack-owned"
-    refused "gstack review"
-    touch "$skills/review/.gstack-owned"
-    wrong=("$skills/ship")
-  else
+  if [[ $host == codex ]]; then
     mv "$checkout/codex/tflow/agents/openai.yaml" "$tmp/removed"
     refused "agents/openai.yaml"
     mv "$tmp/removed" "$checkout/codex/tflow/agents/openai.yaml"
-    wrong=("$skills/ship" "$runtime/ship")
   fi
-  name=ship
-  skill_dir
-  for place in "${wrong[@]}"; do
-    mv "$dir" "$place"
-    refused "gstack ship"
-    mv "$place" "$dir"
-  done
   unlink "$pstack/skills/correct/SKILL.md"
   expect 1 doctor "$host"
   grep -Fq "git -C \"$pstack\" pull" "$tmp/err"
   echo correct >"$pstack/skills/correct/SKILL.md"
   TFLOW_PSTACK=relative/pstack expect 1 install "$host"
   grep -q 'absolute path' "$tmp/err"
-  mv "$dir/SKILL.md" "$tmp/skill"
-  other="$HOME/.codex/skills/gstack-$name"
-  if [[ $host == codex ]]; then other="$HOME/.claude/skills/$name"; fi
-  mkdir -p "$other"
-  cp "$tmp/skill" "$other/SKILL.md"
-  expect 1 install "$host"
-  grep -Fq "gstack $name" "$tmp/err"
-  touch "$dir/SKILL.md"
-  expect 1 doctor "$host"
-  mv "$tmp/skill" "$dir/SKILL.md"
-  chmod -x "$runtime/bin/gstack-checks"
-  expect 1 install "$host"
-  grep -Fq "$runtime/bin/gstack-checks" "$tmp/err"
-  chmod +x "$runtime/bin/gstack-checks"
   mv "$pstack" "$tmp/pstack copy"
   TFLOW_PSTACK="$tmp/pstack copy" expect 0 doctor "$host"
   grep -Fq "pstack: $tmp/pstack copy" "$tmp/out"
   mv "$tmp/pstack copy" "$pstack"
   expect 0 doctor "$host"
-  if [[ $host == claude ]]; then grep -Fq "qa-only: $runtime/qa-only/SKILL.md" "$tmp/out"; fi
   grep -q 'optional, absent' "$tmp/out"
   [[ ! -L $dest ]] || bad
   echo keep >"$alt"
@@ -174,10 +104,9 @@ for host in claude codex; do
   grep -q '^name: tflow$' "$dest/SKILL.md"
   cmd=$(grep '^[(]unset CDPATH' "$dest/SKILL.md")
   bash -c "$cmd" >"$tmp/entry"
-  grep -Fq "($host): $runtime" "$tmp/entry"
+  grep -Fq "pstack: $pstack" "$tmp/entry"
   grep -Fq "Installed: $dest" "$tmp/entry"
   grep -Fq "Stages: $(cd -P "$(dirname "$setup")" && pwd)/stages" "$tmp/entry"
-  echo 1.114.0.0 >"$runtime/VERSION"
   mkdir -p "$HOME/.agents/skills/impeccable"
   echo optional >"$HOME/.agents/skills/impeccable/SKILL.md"
   expect 0 doctor "$host"
@@ -214,11 +143,11 @@ for host in claude codex; do
   expect 1 uninstall "$host"
   rmdir "$dest"
   expect 0 install "$host"
-  unlink "$runtime/VERSION"
+  mv "$pstack" "$tmp/$host pstack"
   expect 1 doctor "$host"
   expect 0 uninstall "$host"
   expect 0 uninstall "$host"
-  [[ ! -e $dest && ! -L $dest && $(<"$skills/settings") == keep && ! -e $tmp/executed ]] || bad
+  [[ ! -e $dest && ! -L $dest && $(<"$skills/settings") == keep ]] || bad
   [[ $(<"$settings") == untouched && $(readlink "$alias_path") == "$tmp/project" ]] || bad
   echo "$host: install, doctor, entry, conflict and uninstall checks passed"
 done

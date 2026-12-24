@@ -5,10 +5,9 @@ tells you to. You lead the run and build the change yourself.
 
 ## 1. Size it
 
-Read the request, the project's instructions and the code it touches. Look up saved lessons with
-`"$GSTACK_ROOT/bin/gstack-learnings-search" --query "<area>"`. If the folder already has uncommitted
-changes, they're the user's: leave them alone, note the commit, and take the `snap` in `ship.md` so
-yours can be told apart later.
+Read the request, the project's instructions and the code it touches. If the folder already has
+uncommitted changes, they're the user's: leave them alone, note the commit, and take the `snap` in
+`ship.md` so yours can be told apart later.
 
 | | Small | Normal | Risky |
 |---|---|---|---|
@@ -74,8 +73,8 @@ Say what works, what was checked and by whom, what you couldn't check, and what'
 UI, show final screenshots at desktop and phone width. Then ask: keep it local, or ship it? For a
 yes to shipping, read `ship.md`.
 
-If something from this run would help the next one, save it with
-`"$GSTACK_ROOT/bin/gstack-learnings-log"` (`--help` shows the format).
+If the project tripped you up in a way that will happen again, offer to add a line about it to the
+project's own instructions.
 
 ## Always
 
@@ -89,5 +88,5 @@ If something from this run would help the next one, save it with
 - Use the session's model unless the request or `~/.config/tflow/models.md` says otherwise.
 - Write to the user in short, plain sentences, with at most five items in a list.
 
-`picks.md` lists skills for particular jobs, such as an unclear idea, a slow page or an API. Open it
-only if this job is one of those.
+`picks.md` lists skills for particular jobs, such as a hard bug, a slow page or a design to match.
+Open it only if this job is one of those.

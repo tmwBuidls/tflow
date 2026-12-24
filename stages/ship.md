@@ -1,16 +1,18 @@
 # Ship
 
-Only after the user said to. `/gstack-ship` ships every uncommitted change it finds, so give it
-only this job's changes. Read the full diff first. Check that it holds no secrets, and ask about
-anything in it that you didn't write or the reviewer didn't get to see.
+Only after the user said to. Read the full diff first. Check that it holds only this job's changes
+and no secrets. Ask about anything in it that you didn't write or the reviewer didn't get to see.
 
-- **The folder was clean when you started:** commit on a feature branch, then run `/gstack-ship`.
+- **The folder was clean when you started:** commit on a feature branch.
 - **The user had other changes:** leave their folder alone. Take a `snap` now. Make a branch from
   the starting commit in a new folder with `git worktree add -b`. There, use `git apply --index` on
-  `git diff --binary <first snap> <this snap>`. Run the project's checks, commit, and run
-  `/gstack-ship` from there. If it doesn't apply, stop and ask.
+  `git diff --binary <first snap> <this snap>`. Run the project's checks and commit. If it doesn't
+  apply, stop and ask.
 
-`/land-and-deploy` and `/canary` each need their own yes.
+Then push the branch and open a PR the way this project does. Say what changes for the people using
+it, how it was checked and what's still open. Tell the user if its checks fail.
+
+Merging and deploying each need their own yes.
 
 ## `snap`
 
