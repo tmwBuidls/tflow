@@ -33,7 +33,7 @@ src="$root/$host/tflow"
 parent=${dest%/*}
 runtime="$skills/gstack"
 required=1.113.1.0
-extras=browse,build-check,design-review,plan-eng-review,qa-only
+extras=browse,design-review,plan-eng-review,qa-only
 pstack=${TFLOW_PSTACK:-$HOME/.local/share/tflow/pstack}
 
 owned() {
@@ -109,7 +109,7 @@ preflight() {
     file="$runtime/bin/gstack-$name"
     [[ -f $file && -x $file ]] || missing+=("$file")
   done
-  for name in autoplan plan-eng-review build-check browse review qa-only design-review ship; do
+  for name in autoplan plan-eng-review browse review qa-only design-review ship; do
     file=
     for dir in "$skills/$name" "$skills/gstack-$name" "$runtime/$name"; do
       [[ $dir != "$skills/$name" || ( $host == claude && $name != ship && -f $dir/.gstack-owned ) ]] || continue
@@ -129,7 +129,7 @@ preflight() {
     printf 'Missing or invalid: %s\n' "${missing[@]}" >&2
     fail "No link changed. From your gstack $version checkout run ./setup --host $host --add-include $extras then retry ./setup doctor $host here."
   fi
-  for file in "$src/SKILL.md" "$root"/stages/{run,rules,plan,build,checks,design}.md; do
+  for file in "$src/SKILL.md" "$root"/stages/{run,risky,design,picks,ship}.md; do
     [[ -f $file && -s $file && -r $file ]] || fail "Incomplete checkout: restore $file and retry."
   done
   if [[ $host == codex && ! -s $src/agents/openai.yaml ]]; then
@@ -141,11 +141,10 @@ preflight() {
   esac
   pstack_fix="No link changed. Run git clone https://github.com/backnotprop/pstack \"$pstack\" or set TFLOW_PSTACK to your copy, then retry ./setup doctor $host."
   [[ -d $pstack/skills ]] || fail "$pstack_fix"
-  for name in no-comments create-verification-skill correct unslop poteto-mode \
+  for name in create-verification-skill correct poteto-mode \
     principle-{laziness-protocol,subtract-before-you-add,model-the-domain,boundary-discipline,test-behavior-not-implementation,prove-it-works}; do
     [[ -s $pstack/skills/$name/SKILL.md ]] || missing+=("$pstack/skills/$name/SKILL.md")
   done
-  [[ -s $pstack/skills/poteto-mode/playbooks/feature.md ]] || missing+=("$pstack/skills/poteto-mode/playbooks/feature.md")
   if (( ${#missing[@]} )); then
     printf 'Missing or invalid: %s\n' "${missing[@]}" >&2
     fail "No link changed. Update pstack with git -C \"$pstack\" pull or set TFLOW_PSTACK to a complete copy, then retry ./setup doctor $host."

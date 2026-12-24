@@ -80,10 +80,10 @@ for host in claude codex; do
     grep -q 'Upgrade' "$tmp/err"
   done
   echo 1.113.1.0 >"$runtime/VERSION"
-  for name in autoplan plan-eng-review build-check review qa-only design-review browse ship; do
+  for name in autoplan plan-eng-review review qa-only design-review browse ship; do
     if [[ $name == browse ]]; then
       expect 1 install "$host"
-      grep -q -- '--add-include browse,build-check,design-review,plan-eng-review,qa-only' "$tmp/err"
+      grep -q -- '--add-include browse,design-review,plan-eng-review,qa-only' "$tmp/err"
       [[ ! -L $dest ]] || bad
     fi
     skill_dir
@@ -94,25 +94,23 @@ for host in claude codex; do
   pstack="$HOME/.local/share/tflow/pstack"
   expect 1 install "$host"
   grep -Fq "git clone https://github.com/backnotprop/pstack \"$pstack\"" "$tmp/err"
-  for skill in no-comments create-verification-skill correct unslop poteto-mode \
+  for skill in create-verification-skill correct poteto-mode \
     principle-{laziness-protocol,subtract-before-you-add,model-the-domain,boundary-discipline,test-behavior-not-implementation,prove-it-works}; do
     mkdir -p "$pstack/skills/$skill"
     echo "$skill" >"$pstack/skills/$skill/SKILL.md"
   done
-  mkdir "$pstack/skills/poteto-mode/playbooks"
-  echo feature >"$pstack/skills/poteto-mode/playbooks/feature.md"
   expect 0 doctor "$host"
   checkout=$(dirname "$setup")
-  for file in "$pstack"/skills/*/SKILL.md "$pstack/skills/poteto-mode/playbooks/feature.md" \
+  for file in "$pstack"/skills/*/SKILL.md \
     "$runtime"/bin/gstack-{paths,slug,checks,skill-start,design-build} \
-    "$runtime/lib" "$checkout"/stages/{run,rules,plan,build,checks,design}.md; do
+    "$runtime/lib" "$checkout"/stages/{run,risky,design,picks,ship}.md; do
     mv "$file" "$tmp/removed"
     expect 1 install "$host"
     grep -Fq "${file#"$checkout"/}" "$tmp/err" || bad
     [[ ! -L $dest ]] || bad
     mv "$tmp/removed" "$file"
   done
-  for name in autoplan plan-eng-review build-check review qa-only design-review browse ship; do
+  for name in autoplan plan-eng-review review qa-only design-review browse ship; do
     skill_dir
     mv "$dir/SKILL.md" "$tmp/removed"
     refused "gstack $name"

@@ -5,16 +5,16 @@ Works in Claude Code and Codex CLI. You only need one of them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/flow-dark.svg">
-  <img src="docs/flow-light.svg" alt="The tflow workflow. Nine steps: understand, plan, build one slice, prove it in the real app, cut the slop, check, fix once, ship and learn. You approve the plan and see the result before anything ships.">
+  <img src="docs/flow-light.svg" alt="The tflow workflow. Four steps: size the job, plan it, build it, then have a fresh reviewer check it and fix what they find. You approve the plan and see the result before anything ships. Risky jobs always wait for your approval, and get a security audit after the build, plus another lab's review if one is available.">
 </picture>
 
 ## Built on hardened skills
 
 tflow doesn't replace good tools. It puts them in order and picks between them.
 
-- **[gstack](https://github.com/garrytan/gstack)** plans, tests, reviews and ships.
-- **[pstack](https://github.com/cursor/plugins/tree/main/pstack)** guides the building, the proof and the clean-up.
-- **[Impeccable](https://impeccable.style)** shapes, critiques and polishes the design. It's optional.
+- **[gstack](https://github.com/garrytan/gstack)** brings in another lab's review on risky jobs, saves lessons, and ships.
+- **[pstack](https://github.com/cursor/plugins/tree/main/pstack)** guides the building: keep the change small, and prove it works.
+- **[Impeccable](https://impeccable.style)** guides and critiques the design when you build screens. It's optional.
 
 We write our own skill only when something is missing, and it has to beat what already exists.
 
@@ -47,7 +47,7 @@ Codex:
 
 ```bash
 git clone --single-branch --depth 1 https://github.com/garrytan/gstack.git ~/gstack
-~/gstack/setup --host codex --add-include browse,build-check,design-review,plan-eng-review,qa-only
+~/gstack/setup --host codex --add-include browse,design-review,plan-eng-review,qa-only
 ```
 
 **2. Get pstack.** tflow reads it from this folder. It adds no commands to your agent.
@@ -79,23 +79,22 @@ In a project you trust, type `/tflow` in Claude Code or `$tflow` in Codex, then 
 /tflow Let people share a note by link, and turn the link off again.
 ```
 
-The job's size decides how much process you get. If the agent isn't sure, it goes one size up.
+The job's size decides how much process you get. If the agent can't tell whether it's risky, it
+treats it as risky.
 
-| | Small | Normal | Big or risky |
+| | Small | Normal | Risky |
 |---|---|---|---|
-| For example | Copy, a setting, a contained fix | Most features | Sign-in, permissions, money, data changes |
-| Plan review | None | `/plan-eng-review` | `/autoplan` and a risk audit by another lab |
-| Waits for your approval | No, shows the plan and carries on | Yes | Yes |
-| Final checks | `/review` by a fresh agent | `/qa-only` and `/review --army` | The same, plus security checks |
+| For example | Copy, a setting, a contained fix | Most features | Sign-in, permissions, money, migrations and bulk clean-ups |
+| Shows you a plan and waits | No, builds it and shows you the result | Yes | Yes |
+| Final checks | One fresh reviewer reads the change and tries to break the app | The same | The same, plus a security audit and, if you have one signed in, another lab's code review |
 
 - **Name a size** in your request, such as "treat this as small", to change it. Risky work always
   keeps its approval and security checks.
 - **`--auto`** skips the plan wait. Risky work, open decisions and shipping still stop.
-- **`--strict`** also stops after each slice to show it.
 - **Nothing is pushed, merged or deployed** without your yes.
 
-Plans, evidence and the saved app check live in gstack's state folder under
-`~/.gstack/projects/<project>/`, not in your repo. Your gstack sync settings apply to them.
+Want more on one job? Ask for it, such as "run autoplan on the plan first". The agent can also pick
+from a [short list of optional skills](stages/picks.md).
 
 ## Check, update or remove
 
@@ -125,7 +124,8 @@ are left alone:
 ## Good to know
 
 - **Second opinion:** sign in to both Claude Code and Codex, and turn on gstack's outside reviews.
-  If no other lab can check risky work, tflow stops and asks you. It never asks for a paid fallback.
+  If no other lab can check risky work, tflow tells you before asking about shipping. It never uses a
+  paid fallback.
 - **Models:** tflow uses your session's model. Name others in the request, or write preferences such
   as "Use high effort for reviews" in `~/.config/tflow/models.md`.
 - **No Impeccable?** tflow uses gstack's `/design-review` for the design check.
@@ -133,9 +133,10 @@ are left alone:
 - **Limits:** these are instructions for your agent, not a sandbox. Review commands and permissions
   as usual.
 
-The whole flow is short enough to read: [the steps](stages/run.md), [rules](stages/rules.md),
-[planning](stages/plan.md), [building](stages/build.md), [checks](stages/checks.md) and
-[design](stages/design.md). Run `bash tests/setup.sh` for the installer tests.
+The whole flow is short enough to read. [One page](stages/run.md) covers small and normal jobs. The
+others are only opened when needed: [risky work](stages/risky.md), [design](stages/design.md),
+[optional skills](stages/picks.md) and [shipping](stages/ship.md). Run `bash tests/setup.sh` for the
+installer tests.
 
 ## Credits
 

@@ -12,6 +12,7 @@ Take the request after `$tflow`. Run this in a subshell. If it fails, stop and p
 ```
 
 Read `run.md` in the **Stages** folder it printed and follow it, using the exact files it listed.
+Don't open the other files there until `run.md` says to.
 Read `/command` as the matching `$command` file, not a built-in. In every shell that runs a
 gstack command, export `GSTACK_ACTIVE_HOST=codex` and
 `GSTACK_ROOT="${CODEX_HOME:-$HOME/.codex}/skills/gstack"`. Use native workers with fresh context.
